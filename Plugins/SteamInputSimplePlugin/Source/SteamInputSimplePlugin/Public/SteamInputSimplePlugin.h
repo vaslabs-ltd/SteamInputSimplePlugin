@@ -2,9 +2,10 @@
 
 #pragma once
 
-#include "Modules/ModuleManager.h"
+#include "IInputDeviceModule.h"
 
-class FSteamInputSimplePluginModule : public IModuleInterface
+/** Also an input device module: its device sends the game the keys of pads read through Steam In-Game Actions. */
+class FSteamInputSimplePluginModule : public IInputDeviceModule
 {
 public:
 
@@ -12,4 +13,5 @@ public:
 	virtual void StartupModule() override;
 	virtual void ShutdownModule() override;
 
+	virtual TSharedPtr<class IInputDevice> CreateInputDevice(const TSharedRef<FGenericApplicationMessageHandler>& InMessageHandler) override;
 };

@@ -2,6 +2,7 @@
 
 #include "SteamInputSubsystem.h"
 #include "SteamInputSimpleInternal.h"
+#include "SteamInputActionRouter.h"
 #include "SteamSharedModule.h"
 #include "Engine/Engine.h"
 
@@ -50,6 +51,8 @@ public:
 		ConnectedCallback.Register(this, &FSteamInputCallbacks::OnConnected);
 		DisconnectedCallback.Register(this, &FSteamInputCallbacks::OnDisconnected);
 		OverlayCallback.Register(this, &FSteamInputCallbacks::OnOverlay);
+		ConfigurationLoadedCallback.Register(this, &FSteamInputCallbacks::OnConfigurationLoaded);
+		GamepadSlotChangeCallback.Register(this, &FSteamInputCallbacks::OnGamepadSlotChange);
 	}
 
 	~FSteamInputCallbacks()
@@ -57,12 +60,16 @@ public:
 		ConnectedCallback.Unregister();
 		DisconnectedCallback.Unregister();
 		OverlayCallback.Unregister();
+		ConfigurationLoadedCallback.Unregister();
+		GamepadSlotChangeCallback.Unregister();
 	}
 
 private:
 	STEAM_CALLBACK_MANUAL(FSteamInputCallbacks, OnConnected, SteamInputDeviceConnected_t, ConnectedCallback);
 	STEAM_CALLBACK_MANUAL(FSteamInputCallbacks, OnDisconnected, SteamInputDeviceDisconnected_t, DisconnectedCallback);
 	STEAM_CALLBACK_MANUAL(FSteamInputCallbacks, OnOverlay, GameOverlayActivated_t, OverlayCallback);
+	STEAM_CALLBACK_MANUAL(FSteamInputCallbacks, OnConfigurationLoaded, SteamInputConfigurationLoaded_t, ConfigurationLoadedCallback);
+	STEAM_CALLBACK_MANUAL(FSteamInputCallbacks, OnGamepadSlotChange, SteamInputGamepadSlotChange_t, GamepadSlotChangeCallback);
 
 	USteamInputSubsystem* Owner;
 };
@@ -80,6 +87,20 @@ void FSteamInputCallbacks::OnDisconnected(SteamInputDeviceDisconnected_t* Param)
 void FSteamInputCallbacks::OnOverlay(GameOverlayActivated_t* Param)
 {
 	Owner->HandleOverlay(Param->m_bActive != 0);
+}
+
+void FSteamInputCallbacks::OnConfigurationLoaded(SteamInputConfigurationLoaded_t* Param)
+{
+	if (!SteamUtils() || Param->m_unAppID == SteamUtils()->GetAppID())
+	{
+		Owner->HandleConfigurationLoaded(Param->m_ulDeviceHandle, Param->m_bUsesSteamInputAPI, Param->m_bUsesGamepadAPI);
+	}
+}
+
+void FSteamInputCallbacks::OnGamepadSlotChange(SteamInputGamepadSlotChange_t* Param)
+{
+	UE_LOG(LogSteamInputSimplePlugin, Log, TEXT("Handle %llu: emulated gamepad index %d -> %d"), Param->m_ulDeviceHandle, Param->m_nOldGamepadSlot, Param->m_nNewGamepadSlot);
+	Owner->OnControllersChangedNative.Broadcast();
 }
 
 USteamInputSubsystem::USteamInputSubsystem() = default;
@@ -125,6 +146,8 @@ void USteamInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// Steam sends a connected event for every controller that is already plugged in.
 	SteamInput()->EnableDeviceCallbacks();
 	bSteamInputReady = true;
+	ActionRouter = MakePimpl<FSteamInputActionRouter>(*this);
+	ActionRouter->Start();
 
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &USteamInputSubsystem::Tick));
 	UE_LOG(LogSteamInputSimplePlugin, Log, TEXT("Steam Input initialised."));
@@ -138,6 +161,7 @@ void USteamInputSubsystem::Deinitialize()
 		TickHandle.Reset();
 	}
 	Callbacks.Reset();
+	ActionRouter.Reset();
 	if (bSteamInputReady && SteamInput())
 	{
 		SteamInput()->Shutdown();
@@ -166,6 +190,10 @@ FSteamControllerInfo USteamInputSubsystem::MakeInfo(uint64 Handle) const
 	{
 		Info.ControllerType = SteamInputSimple::ToControllerType(SteamInput()->GetInputTypeForHandle(Handle));
 		Info.GamepadIndex = SteamInput()->GetGamepadIndexForController(Handle);
+		if (Info.GamepadIndex < 0 && ActionRouter)
+		{
+			Info.GamepadIndex = ActionRouter->GetSlotForHandle(Handle);
+		}
 	}
 	return Info;
 }
@@ -200,6 +228,80 @@ void USteamInputSubsystem::HandleOverlay(bool bActive)
 	OnOverlayActivatedNative.Broadcast(bActive);
 }
 
+void USteamInputSubsystem::HandleConfigurationLoaded(uint64 Handle, bool bUsesActions, bool bUsesGamepad)
+{
+	if (ActionRouter)
+	{
+		ActionRouter->HandleConfigurationLoaded(Handle, bUsesActions, bUsesGamepad);
+	}
+	// A new or remapped configuration: prompts follow the bindings.
+	NotifyActionBindingsChanged();
+}
+
+void USteamInputSubsystem::SendActionInput(FGenericApplicationMessageHandler& Handler)
+{
+	if (ActionRouter)
+	{
+		ActionRouter->SendControllerEvents(Handler);
+	}
+}
+
+bool USteamInputSubsystem::HasActionPads() const
+{
+	return ActionRouter && ActionRouter->HasActionPads();
+}
+
+bool USteamInputSubsystem::IsUsingActionInput(int32 GamepadIndex) const
+{
+	return ActionRouter && ActionRouter->IsActionPad(GamepadIndex);
+}
+
+FName USteamInputSubsystem::GetActiveActionSet(int32 GamepadIndex) const
+{
+	return ActionRouter ? ActionRouter->GetActiveSet(GamepadIndex) : NAME_None;
+}
+
+void USteamInputSubsystem::SetActionSetOverride(const UObject* Owner, FName ActionSet)
+{
+	if (ActionRouter && Owner)
+	{
+		ActionRouter->SetOverride(Owner, ActionSet);
+	}
+}
+
+void USteamInputSubsystem::ClearActionSetOverride(const UObject* Owner)
+{
+	if (ActionRouter)
+	{
+		ActionRouter->ClearOverride(Owner);
+	}
+}
+
+bool USteamInputSubsystem::ShowBindingPanel(int32 GamepadIndex) const
+{
+	const uint64 Handle = HandleForGamepadIndex(GamepadIndex);
+	return Handle && SteamInput()->ShowBindingPanel(Handle);
+}
+
+int32 USteamInputSubsystem::GetBoundOriginForKey(int32 GamepadIndex, const FKey& Key) const
+{
+	return ActionRouter ? ActionRouter->GetBoundOrigin(GamepadIndex, Key) : 0;
+}
+
+FString USteamInputSubsystem::GetOriginDisplayName(int32 Origin) const
+{
+	const char* Name = (bSteamInputReady && SteamInput() && Origin > 0) ? SteamInput()->GetStringForActionOrigin(static_cast<EInputActionOrigin>(Origin)) : nullptr;
+	return Name ? FString(UTF8_TO_TCHAR(Name)) : FString();
+}
+
+void USteamInputSubsystem::SetActionPadForceFeedback(int32 GamepadIndex, const FForceFeedbackValues& Values)
+{
+	if (ActionRouter)
+	{
+		ActionRouter->SetForceFeedback(GamepadIndex, Values);
+	}
+}
+
 TArray<FSteamControllerInfo> USteamInputSubsystem::GetConnectedControllers() const
 {
 	TArray<FSteamControllerInfo> Controllers;
@@ -223,7 +325,8 @@ uint64 USteamInputSubsystem::HandleForGamepadIndex(int32 GamepadIndex) const
 	{
 		return 0;
 	}
-	return SteamInput()->GetControllerForGamepadIndex(GamepadIndex);
+	const uint64 Emulated = SteamInput()->GetControllerForGamepadIndex(GamepadIndex);
+	return Emulated ? Emulated : (ActionRouter ? ActionRouter->GetHandleForSlot(GamepadIndex) : 0);
 }
 
 ESteamControllerType USteamInputSubsystem::GetControllerTypeForGamepadIndex(int32 GamepadIndex) const
@@ -245,7 +348,12 @@ bool USteamInputSubsystem::UsesNintendoButtonLabels(int32 GamepadIndex) const
 
 int32 USteamInputSubsystem::GetGamepadIndexForHandle(int64 Handle) const
 {
-	return (bSteamInputReady && SteamInput() && Handle) ? SteamInput()->GetGamepadIndexForController(static_cast<uint64>(Handle)) : -1;
+	if (!bSteamInputReady || !SteamInput() || !Handle)
+	{
+		return -1;
+	}
+	const int32 Emulated = SteamInput()->GetGamepadIndexForController(static_cast<uint64>(Handle));
+	return Emulated >= 0 ? Emulated : (ActionRouter ? ActionRouter->GetSlotForHandle(static_cast<uint64>(Handle)) : -1);
 }
 
 void USteamInputSubsystem::TriggerVibration(int32 GamepadIndex, float LeftMotor, float RightMotor, float LeftTrigger, float RightTrigger)

@@ -6,6 +6,7 @@
 #include "Subsystems/EngineSubsystem.h"
 #include "Containers/Ticker.h"
 #include "Templates/PimplPtr.h"
+#include "InputCoreTypes.h"
 #include "SteamInputTypes.h"
 #include "SteamInputSubsystem.generated.h"
 
@@ -17,9 +18,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSteamInputOverlayActivated, bool,
  * Keeps Steam Input alive for the whole session, pumps Steam callbacks every frame and
  * broadcasts controller connect/disconnect and overlay events.
  *
- * Gameplay input still arrives through UE's normal XInput/SDL path (Steam presents every pad as an
- * emulated gamepad); this subsystem tells you what the real controller behind each emulated
- * gamepad index is, and drives the extras (rumble, lightbar, DualSense adaptive triggers).
+ * Pads with an action-based Steam configuration (an action manifest, see USteamInputActionSettings) are read through
+ * the Steam Input API and sent to the game as Xbox key events under a ControllerId of their own; every other pad
+ * reaches the game through UE's normal XInput/SDL path as Steam's emulated gamepad. Either way "gamepad index" below
+ * is that ControllerId. This subsystem tells you what the real controller behind each index is, and drives the
+ * extras (rumble, lightbar, DualSense adaptive triggers).
  *
  * Everything is a safe no-op when Steam is not running.
  */
@@ -69,6 +72,46 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	bool IsOverlayActive() const { return bOverlayActive; }
 
+	/** True when the pad at GamepadIndex is read through Steam In-Game Actions (not an emulated gamepad). */
+	UFUNCTION(BlueprintPure, Category = "Simple Steam Input|Actions")
+	bool IsUsingActionInput(int32 GamepadIndex) const;
+
+	/** The action set active for the pad at GamepadIndex; None when it isn't read through actions. */
+	UFUNCTION(BlueprintPure, Category = "Simple Steam Input|Actions")
+	FName GetActiveActionSet(int32 GamepadIndex) const;
+
+	/**
+	 * Every action pad uses ActionSet while Owner is alive or until cleared, whatever its mapping contexts say. For
+	 * screens that read keys without a mapping context or focus (e.g. through a Slate input preprocessor). The most
+	 * recent override wins.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions", meta = (DefaultToSelf = "Owner"))
+	void SetActionSetOverride(const UObject* Owner, FName ActionSet);
+
+	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions", meta = (DefaultToSelf = "Owner"))
+	void ClearActionSetOverride(const UObject* Owner);
+
+	/** Opens Steam's controller configuration for the pad (Big Picture overlay). False when Steam can't show it. */
+	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions")
+	bool ShowBindingPanel(int32 GamepadIndex) const;
+
+	/**
+	 * The Steam origin (EInputActionOrigin) the player bound to the action that sends Key in the pad's active set, or
+	 * 0 when the pad isn't read through actions, no action sends Key, or the action is unbound.
+	 */
+	int32 GetBoundOriginForKey(int32 GamepadIndex, const FKey& Key) const;
+
+	/** Steam's (localized) name for an origin, e.g. "L4". */
+	FString GetOriginDisplayName(int32 Origin) const;
+
+	/** C++: every frame, from the plugin's input device. Reads actions and sends the key events. */
+	void SendActionInput(class FGenericApplicationMessageHandler& Handler);
+
+	/** C++: UE force feedback for an action pad (emulated pads get it from the platform layer). */
+	void SetActionPadForceFeedback(int32 GamepadIndex, const struct FForceFeedbackValues& Values);
+
+	bool HasActionPads() const;
+
 	/** Rumble, 0..1 per motor. Normal UE force feedback also works through the emulated gamepad. */
 	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Feedback")
 	void TriggerVibration(int32 GamepadIndex, float LeftMotor, float RightMotor, float LeftTrigger = 0.f, float RightTrigger = 0.f);
@@ -110,6 +153,11 @@ public:
 	FOnOverlayActivatedNative OnOverlayActivatedNative;
 	DECLARE_MULTICAST_DELEGATE(FOnControllersChangedNative);
 	FOnControllersChangedNative OnControllersChangedNative;
+	/** An action pad changed set, or Steam loaded a (re)mapped configuration: prompts should be rebuilt. */
+	FOnControllersChangedNative OnActionBindingsChangedNative;
+
+	/** C++ (the action router): broadcasts OnActionBindingsChangedNative. */
+	void NotifyActionBindingsChanged() { OnActionBindingsChangedNative.Broadcast(); }
 
 private:
 	friend class FSteamInputCallbacks;
@@ -118,12 +166,14 @@ private:
 	void HandleDeviceConnected(uint64 Handle);
 	void HandleDeviceDisconnected(uint64 Handle);
 	void HandleOverlay(bool bActive);
+	void HandleConfigurationLoaded(uint64 Handle, bool bUsesActions, bool bUsesGamepad);
 	FSteamControllerInfo MakeInfo(uint64 Handle) const;
 	uint64 HandleForGamepadIndex(int32 GamepadIndex) const;
 
 	TSharedPtr<class FSteamClientInstanceHandler> SteamClient;
 	/** TPimplPtr: deletable where FSteamInputCallbacks is incomplete (UHT-generated code destroys it). */
 	TPimplPtr<class FSteamInputCallbacks> Callbacks;
+	TPimplPtr<class FSteamInputActionRouter> ActionRouter;
 	FTSTicker::FDelegateHandle TickHandle;
 
 	/** Last known info per handle, so disconnects can report what went away. */

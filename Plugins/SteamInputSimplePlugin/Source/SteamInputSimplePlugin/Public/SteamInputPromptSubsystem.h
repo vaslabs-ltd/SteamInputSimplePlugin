@@ -16,7 +16,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSteamInputControllerFamiliesChanged);
 
 /**
  * Which controller family each local player holds (from Steam Input, matching the player's ControllerId to Steam's
- * emulated gamepad index), and the rich-text prompts and images that go with it. Without Steam everyone is Xbox.
+ * gamepad index), and the rich-text prompts and images that go with it. Without Steam everyone is Xbox.
+ *
+ * Pads read through Steam In-Game Actions show the button the player bound to the action behind each token (the
+ * action in the pad's active set that sends that Xbox key), so remapping in Steam changes the prompts too.
  *
  * Prompts: templates use {A} {B} {X} {Y} {LB} {RB} {LT} {RT} {Start} {Back} {DPadLR} {DPadUD} {DPad} {DPadUp}
  * {DPadDown} {DPadLeft} {DPadRight} {LS} {RS} {L3} {R3} (Xbox names), each replaced by <Style>glyph</>. The rich text
@@ -73,6 +76,7 @@ private:
 	void LogFamilies() const;
 
 	FDelegateHandle SteamControllersHandle;
+	FDelegateHandle SteamBindingsHandle;
 	FDelegateHandle DeviceConnectionHandle;
 	FTSTicker::FDelegateHandle DeferredBroadcastHandle;
 };

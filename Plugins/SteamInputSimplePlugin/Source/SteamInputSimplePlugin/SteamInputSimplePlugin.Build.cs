@@ -38,6 +38,9 @@ public class SteamInputSimplePlugin : ModuleRules
 				"Slate",
 				"SlateCore",
 				"ApplicationCore",
+				"InputCore",
+				"InputDevice",
+				"EnhancedInput",
 				"SteamShared"
 				// ... add other public dependencies that you statically link with here ...
 			}
