@@ -86,7 +86,8 @@ public:
 	/**
 	 * Every action pad uses ActionSet while Owner is alive or until cleared, whatever its mapping contexts say. For
 	 * screens that read keys without a mapping context or focus (e.g. through a Slate input preprocessor). The most
-	 * recent override wins.
+	 * recent override wins. When Owner is a widget, the override only counts while the widget is on screen (visible,
+	 * up to its window), so a screen that is hidden or removed but not yet destroyed doesn't hold its set.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions", meta = (DefaultToSelf = "Owner"))
 	void SetActionSetOverride(const UObject* Owner, FName ActionSet);

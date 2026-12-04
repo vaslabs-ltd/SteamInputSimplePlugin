@@ -16,6 +16,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Widgets/SViewport.h"
+#include "Components/Widget.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSteamInputActions, Log, All);
 
@@ -325,45 +326,84 @@ void FSteamInputActionRouter::RemovePad(FPad& Pad, FGenericApplicationMessageHan
 	UE_LOG(LogSteamInputActions, Log, TEXT("Handle %llu stopped reading Steam actions (ControllerId %d)."), Pad.Handle, Pad.Slot);
 }
 
-bool FSteamInputActionRouter::IsWidgetFocused(const FPad& Pad) const
+TSharedPtr<SWidget> FSteamInputActionRouter::GetFocusedWidget(const FPad& Pad) const
 {
 	if (!FSlateApplication::IsInitialized() || !GEngine)
 	{
-		return false;
+		return nullptr;
 	}
 	FSlateApplication& Slate = FSlateApplication::Get();
 	const int32 UserIndex = Slate.GetUserIndexForInputDevice(Pad.DeviceId).Get(Pad.Slot);
-	const TSharedPtr<SWidget> Focused = Slate.GetUserFocusedWidget(UserIndex);
+	TSharedPtr<SWidget> Focused = Slate.GetUserFocusedWidget(UserIndex);
 	if (!Focused.IsValid())
 	{
-		return false;
+		return nullptr;
 	}
 	for (const FWorldContext& Context : GEngine->GetWorldContexts())
 	{
 		if (Context.GameViewport && Context.GameViewport->GetGameViewportWidget() == Focused)
 		{
-			return false;
+			return nullptr;
 		}
 	}
-	return true;
+	return Focused;
 }
 
-FName FSteamInputActionRouter::ChooseSet(const FPad& Pad) const
+bool FSteamInputActionRouter::IsOverrideInEffect(const UObject* OverrideOwner)
+{
+	const UWidget* Widget = Cast<UWidget>(OverrideOwner);
+	if (!Widget)
+	{
+		return OverrideOwner != nullptr;
+	}
+	// A screen that was hidden or taken off the viewport, but not destroyed, must not keep its set: the match behind
+	// it would lose every action the set lacks. On screen means visible all the way up to a window.
+	for (TSharedPtr<SWidget> Current = Widget->GetCachedWidget(); Current.IsValid(); Current = Current->GetParentWidget())
+	{
+		if (!Current->GetVisibility().IsVisible())
+		{
+			return false;
+		}
+		if (Current->Advanced_IsWindow())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FName FSteamInputActionRouter::ChooseSet(const FPad& Pad, FString* OutReason) const
 {
 	for (int32 Index = Overrides.Num() - 1; Index >= 0; --Index)
 	{
-		if (Overrides[Index].Key.IsValid())
+		const UObject* OverrideOwner = Overrides[Index].Key.Get();
+		if (IsOverrideInEffect(OverrideOwner))
 		{
+			if (OutReason)
+			{
+				*OutReason = FString::Printf(TEXT("override by %s"), *GetPathNameSafe(OverrideOwner));
+			}
 			return Overrides[Index].Value;
 		}
 	}
 	const USteamInputActionSettings& Settings = USteamInputActionSettings::Get();
-	if (!Settings.FocusedWidgetActionSet.IsNone() && IsWidgetFocused(Pad))
+	if (!Settings.FocusedWidgetActionSet.IsNone())
 	{
-		return Settings.FocusedWidgetActionSet;
+		if (const TSharedPtr<SWidget> Focused = GetFocusedWidget(Pad))
+		{
+			if (OutReason)
+			{
+				*OutReason = FString::Printf(TEXT("focused widget %s"), *Focused->ToString());
+			}
+			return Settings.FocusedWidgetActionSet;
+		}
 	}
 	const ULocalPlayer* Player = FindLocalPlayer(Pad.Slot);
 	FName Best = Settings.DefaultActionSet;
+	if (OutReason)
+	{
+		*OutReason = TEXT("default set");
+	}
 	if (const UEnhancedInputLocalPlayerSubsystem* EnhancedInput = Player ? Player->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr)
 	{
 		// Contexts belong to the player, not the pawn, so an old one can linger under a newer one: the highest
@@ -379,6 +419,10 @@ FName FSteamInputActionRouter::ChooseSet(const FPad& Pad) const
 				{
 					Best = Set.Name;
 					BestPriority = Priority;
+					if (OutReason)
+					{
+						*OutReason = FString::Printf(TEXT("mapping context %s (priority %d)"), *Loaded->GetName(), Priority);
+					}
 				}
 			}
 		}
@@ -522,7 +566,8 @@ void FSteamInputActionRouter::SendControllerEvents(FGenericApplicationMessageHan
 
 	for (FPad& Pad : Pads)
 	{
-		const FName SetName = ChooseSet(Pad);
+		FString Reason;
+		const FName SetName = ChooseSet(Pad, &Reason);
 		const FSteamInputActionSetKeys* Set = Settings.FindSet(SetName);
 		const FHandles* Handles = Set ? ResolveSet(SetName) : nullptr;
 		FVirtualPad Now;
@@ -543,7 +588,9 @@ void FSteamInputActionRouter::SendControllerEvents(FGenericApplicationMessageHan
 		}
 		if (SetName != Pad.ActiveSet)
 		{
-			UE_LOG(LogSteamInputActions, Verbose, TEXT("ControllerId %d: action set %s -> %s"), Pad.Slot, *Pad.ActiveSet.ToString(), *SetName.ToString());
+			// Log, not Verbose: a pad stuck in the wrong set (e.g. a hidden screen's override) is otherwise hard to see.
+			UE_LOG(LogSteamInputActions, Log, TEXT("ControllerId %d: action set %s -> %s (%s)"), Pad.Slot, *Pad.ActiveSet.ToString(),
+				*SetName.ToString(), *Reason);
 			Pad.ActiveSet = SetName;
 			Pad.bHoldUntilReleased = true;
 			bChanged = true;

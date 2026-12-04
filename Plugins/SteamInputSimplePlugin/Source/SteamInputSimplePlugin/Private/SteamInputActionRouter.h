@@ -8,6 +8,8 @@
 #include "GenericPlatform/IInputInterface.h"
 #include "Misc/CoreMiscDefines.h"
 
+class SWidget;
+
 class FGenericApplicationMessageHandler;
 struct FSteamInputActionSetKeys;
 struct FSteamInputActionKey;
@@ -77,6 +79,9 @@ public:
 	/** The Steam origin (EInputActionOrigin) bound to the action in Slot's active set that sends Key; 0 if none. */
 	int32 GetBoundOrigin(int32 Slot, const FKey& Key) const;
 
+	/** Whether an override by OverrideOwner counts now: owners that are widgets only while they're on screen. */
+	static bool IsOverrideInEffect(const UObject* OverrideOwner);
+
 	void SetOverride(const UObject* Owner, FName SetName);
 	void ClearOverride(const UObject* Owner);
 
@@ -110,8 +115,10 @@ private:
 	FPad& AddPad(uint64 Handle);
 	void RemovePad(FPad& Pad, FGenericApplicationMessageHandler& Handler);
 	int32 PickFreeSlot(const TArray<uint64>& Connected) const;
-	FName ChooseSet(const FPad& Pad) const;
-	bool IsWidgetFocused(const FPad& Pad) const;
+	/** OutReason, if given: why this set won (override owner, focused widget, mapping context or default), for the log. */
+	FName ChooseSet(const FPad& Pad, FString* OutReason = nullptr) const;
+	/** The widget the pad's user has focused, or null when it's the game viewport (or nothing). */
+	TSharedPtr<SWidget> GetFocusedWidget(const FPad& Pad) const;
 	const FHandles* ResolveSet(FName SetName) const;
 	void ReadActions(const FPad& Pad, const FSteamInputActionSetKeys& Set, const FHandles& Handles, SteamInputSimple::FVirtualPad& Out) const;
 	void Send(FPad& Pad, const SteamInputSimple::FVirtualPad& Now, FGenericApplicationMessageHandler& Handler);

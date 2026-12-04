@@ -105,7 +105,8 @@ Per pad, in this order:
 1. An **override**, from [`Set Action Set Override`](../api/SteamInputSubsystem.md#setactionsetoverride). Use it for
    screens that read keys without a mapping context or focus, e.g. through a Slate input preprocessor. Remove it with
    [`Clear Action Set Override`](../api/SteamInputSubsystem.md#clearactionsetoverride). The override also ends when
-   its owner object is destroyed.
+   its owner object is destroyed. When the owner is a widget, it only counts while that widget is on screen: a screen
+   that you collapse, hide or take off the viewport without destroying it stops holding its set.
 2. The **Focused Widget Action Set**, while the player's Slate user has focus on a widget.
 3. The set of the player's **highest-priority listed mapping context**.
 4. The **Default Action Set**.
@@ -155,7 +156,8 @@ void ULobbyWidget::NativeDestruct()
 - [`Show Binding Panel`](../api/SteamInputSubsystem.md#showbindingpanel) opens Steam's configurator for a pad. Put it
   in your controls menu.
 - `LogSteamInputActions` logs whether Steam took the manifest, each configuration Steam loads, which ControllerId
-  each action pad reads as, and any action missing from the manifest. Set it to `Verbose` to see set changes.
+  each action pad reads as, and any action missing from the manifest. It also logs every set change with its reason
+  (the override's owner, the focused widget, or the mapping context). A pad stuck in the wrong set shows up there.
 - The automation test `SteamInputSimplePlugin.Actions.SettingsKeys` checks your project's settings. Every action must
   send a gamepad key of its type, and the focused and default sets must exist.
 

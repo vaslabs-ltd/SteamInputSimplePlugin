@@ -3,6 +3,11 @@
 #include "SteamInputActionRouter.h"
 #include "SteamInputActionSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Components/TextBlock.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SWindow.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SNullWidget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -86,6 +91,41 @@ bool FSteamInputActionSettingsTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(*FString::Printf(TEXT("%s is a listed set"), *SetName.ToString()), SetName.IsNone() || Settings.FindSet(SetName) != nullptr);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSteamInputActionOverrideOwnerTest, "SteamInputSimplePlugin.Actions.OverrideOwners", SteamInputActionTests::Flags)
+
+bool FSteamInputActionOverrideOwnerTest::RunTest(const FString& Parameters)
+{
+	TestFalse(TEXT("No owner: no override"), FSteamInputActionRouter::IsOverrideInEffect(nullptr));
+	TestTrue(TEXT("An owner that isn't a widget counts while alive"), FSteamInputActionRouter::IsOverrideInEffect(GetTransientPackage()));
+
+	UTextBlock* Screen = NewObject<UTextBlock>(GetTransientPackage());
+	TestFalse(TEXT("A widget never built isn't on screen"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+	if (!FSlateApplication::IsInitialized())
+	{
+		AddInfo(TEXT("No Slate application: skipped the on-screen cases."));
+		return true;
+	}
+
+	TSharedPtr<SBox> Parent;
+	const TSharedRef<SWindow> Window = SNew(SWindow)[SAssignNew(Parent, SBox)[Screen->TakeWidget()]];
+	TestTrue(TEXT("Visible up to its window: on screen"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+
+	Screen->SetVisibility(ESlateVisibility::Collapsed);
+	TestFalse(TEXT("Collapsed: not on screen"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+	Screen->SetVisibility(ESlateVisibility::Hidden);
+	TestFalse(TEXT("Hidden: not on screen"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+	Screen->SetVisibility(ESlateVisibility::HitTestInvisible);
+	TestTrue(TEXT("Hit-test invisible still shows"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+
+	Parent->SetVisibility(EVisibility::Collapsed);
+	TestFalse(TEXT("A collapsed parent hides it"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
+	Parent->SetVisibility(EVisibility::Visible);
+
+	Parent->SetContent(SNullWidget::NullWidget);
+	TestFalse(TEXT("Taken out of its window: not on screen"), FSteamInputActionRouter::IsOverrideInEffect(Screen));
 	return true;
 }
 
