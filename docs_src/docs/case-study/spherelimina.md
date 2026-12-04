@@ -1,6 +1,6 @@
 # Case study: Spherelimina
 
-Spherelimina, a local-multiplayer game by Vaslabs, is built on this plugin. This page shows how it added full Steam
+[Spherelimina](https://store.steampowered.com/app/4289520/Spherelimina/), our upcoming local-multiplayer game, is built on this plugin. This page shows how it added full Steam
 Input API support **without changing a single input action, mapping context or Blueprint**. The snippets are copied
 from the game's repository.
 

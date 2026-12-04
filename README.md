@@ -40,7 +40,8 @@ enable it, and see [Getting started](https://vaslabs-ltd.github.io/SteamInputSim
 
 ## Contributing
 
-This plugin was created as a utility for our games, starting with
-[Cuprum 2929](https://store.steampowered.com/app/2660240/CUPRUM2929/), and its roadmap follows their needs. PRs are
+This plugin was created as a utility for our games,
+[Cuprum 2929](https://store.steampowered.com/app/2660240/CUPRUM2929/) and our upcoming
+[Spherelimina](https://store.steampowered.com/app/4289520/Spherelimina/), and its roadmap follows their needs. PRs are
 welcome. Public API changes need doc comments: the docs build fails without them
 ([how to document](https://vaslabs-ltd.github.io/SteamInputSimplePlugin/contributing-docs/)).
