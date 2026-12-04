@@ -31,6 +31,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steam Input|Prompts")
 	bool bUseOwningPlayer = true;
 
+	/** Changes Prompt Template at runtime and re-formats the text. */
 	UFUNCTION(BlueprintCallable, Category = "Steam Input|Prompts")
 	void SetPromptTemplate(const FText& InTemplate);
 

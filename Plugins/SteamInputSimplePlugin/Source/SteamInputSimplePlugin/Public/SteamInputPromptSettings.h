@@ -41,9 +41,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Glyphs")
 	FString StyleRowPrefix = TEXT("Glyph");
 
+	/** Per family, the glyph for each button. Buttons missing from a family use Xbox's. */
 	UPROPERTY(Config, EditAnywhere, Category = "Glyphs")
 	TMap<ESteamInputGlyphFamily, FSteamInputGlyphSet> Families;
 
+	/** How Switch face buttons line up with the Xbox-named tokens: per player from Steam (Auto), or forced. */
 	UPROPERTY(Config, EditAnywhere, Category = "Glyphs")
 	ESteamInputSwitchLayout SwitchLayout = ESteamInputSwitchLayout::Auto;
 

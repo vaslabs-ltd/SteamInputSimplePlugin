@@ -65,6 +65,7 @@ enum class ESteamInputSwitchLayout : uint8
 	Positions
 };
 
+/** Why the Steam Input Pause Subsystem asks the game to pause. */
 UENUM(BlueprintType)
 enum class ESteamInputAutoPauseReason : uint8
 {
@@ -87,11 +88,13 @@ struct FSteamInputPromptGlyph
 	FName Style;
 };
 
+/** One family's glyphs. */
 USTRUCT(BlueprintType)
 struct FSteamInputGlyphSet
 {
 	GENERATED_BODY()
 
+	/** Button -> how it is written. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steam Input|Prompts")
 	TMap<ESteamInputPromptButton, FSteamInputPromptGlyph> Glyphs;
 };
@@ -102,6 +105,7 @@ struct FSteamInputImageVariants
 {
 	GENERATED_BODY()
 
+	/** Family -> its version of the image. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steam Input|Prompts")
 	TMap<ESteamInputGlyphFamily, TSoftObjectPtr<UTexture2D>> Variants;
 };

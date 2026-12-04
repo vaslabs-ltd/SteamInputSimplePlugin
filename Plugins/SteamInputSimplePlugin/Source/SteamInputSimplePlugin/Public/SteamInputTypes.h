@@ -26,11 +26,13 @@ enum class ESteamControllerType : uint8
 	SwitchJoyConSingle UMETA(DisplayName = "Switch Joy-Con (single)")
 };
 
+/** One controller Steam Input sees. */
 USTRUCT(BlueprintType)
 struct FSteamControllerInfo
 {
 	GENERATED_BODY()
 
+	/** What the physical controller is. */
 	UPROPERTY(BlueprintReadOnly, Category = "Simple Steam Input")
 	ESteamControllerType ControllerType = ESteamControllerType::Unknown;
 
@@ -46,6 +48,7 @@ struct FSteamControllerInfo
 	int32 GamepadIndex = -1;
 };
 
+/** The DualSense adaptive trigger effect modes (Steam's SCE_PAD_TRIGGER_EFFECT_MODE_*). */
 UENUM(BlueprintType)
 enum class ESteamDualSenseTriggerMode : uint8
 {
@@ -94,11 +97,13 @@ enum class ESteamDualSenseTriggerPreset : uint8
 	Vibration
 };
 
+/** One adaptive trigger effect. Which fields count depends on Mode; the ranges are on each field. */
 USTRUCT(BlueprintType)
 struct FSteamDualSenseTriggerEffect
 {
 	GENERATED_BODY()
 
+	/** The kind of effect; Off releases the trigger. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Simple Steam Input")
 	ESteamDualSenseTriggerMode Mode = ESteamDualSenseTriggerMode::Off;
 

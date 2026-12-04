@@ -24,9 +24,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Steam Input|Prompts", meta = (WorldContext = "WorldContext", AdvancedDisplay = "OwningPlayer"))
 	static FText FormatControllerPrompt(const UObject* WorldContext, FText Template, APlayerController* OwningPlayer = nullptr);
 
+	/** Like Format Controller Prompt, with a given family's glyphs (e.g. a preview of every family in a settings menu). */
 	UFUNCTION(BlueprintPure, Category = "Steam Input|Prompts")
 	static FText FormatControllerPromptForFamily(FText Template, ESteamInputGlyphFamily Family);
 
+	/** The glyph family of the owning player's controller (the first local player's when Owning Player is empty). */
 	UFUNCTION(BlueprintPure, Category = "Steam Input|Prompts", meta = (WorldContext = "WorldContext", AdvancedDisplay = "OwningPlayer"))
 	static ESteamInputGlyphFamily GetControllerFamily(const UObject* WorldContext, APlayerController* OwningPlayer = nullptr);
 

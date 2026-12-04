@@ -45,6 +45,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	bool IsSteamInputAvailable() const { return bSteamInputReady; }
 
+	/** Every controller Steam Input sees: its type, Steam handle and gamepad index. Empty without Steam. */
 	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input")
 	TArray<FSteamControllerInfo> GetConnectedControllers() const;
 
@@ -55,6 +56,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	ESteamControllerType GetControllerTypeForGamepadIndex(int32 GamepadIndex) const;
 
+	/** The gamepad index (ControllerId) of the pad with a Steam handle, -1 when it has none. */
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	int32 GetGamepadIndexForHandle(int64 Handle) const;
 
@@ -69,6 +71,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	bool UsesNintendoButtonLabels(int32 GamepadIndex) const;
 
+	/** True while the Steam overlay is open. */
 	UFUNCTION(BlueprintPure, Category = "Simple Steam Input")
 	bool IsOverlayActive() const { return bOverlayActive; }
 
@@ -88,6 +91,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions", meta = (DefaultToSelf = "Owner"))
 	void SetActionSetOverride(const UObject* Owner, FName ActionSet);
 
+	/** Removes Owner's override; pads go back to the set their mapping contexts or focus choose. */
 	UFUNCTION(BlueprintCallable, Category = "Simple Steam Input|Actions", meta = (DefaultToSelf = "Owner"))
 	void ClearActionSetOverride(const UObject* Owner);
 
@@ -138,6 +142,7 @@ public:
 	/** C++: one call for both triggers; a null trigger keeps its current effect. */
 	void SetDualSenseTriggerEffects(int32 GamepadIndex, const FSteamDualSenseTriggerEffect* LeftTrigger, const FSteamDualSenseTriggerEffect* RightTrigger);
 
+	/** A controller connected to Steam Input. Pads connected at startup fire before most listeners bind: call Get Connected Controllers for those. */
 	UPROPERTY(BlueprintAssignable, Category = "Simple Steam Input")
 	FOnSteamInputControllerConnected OnControllerConnected;
 
@@ -145,6 +150,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Simple Steam Input")
 	FOnSteamInputControllerDisconnected OnControllerDisconnected;
 
+	/** The Steam overlay opened (true) or closed (false). */
 	UPROPERTY(BlueprintAssignable, Category = "Simple Steam Input")
 	FOnSteamInputOverlayActivated OnOverlayActivated;
 

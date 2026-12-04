@@ -31,6 +31,7 @@ struct FSteamInputActionKey
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Steam Input|Actions")
 	FName Action;
 
+	/** The action's kind: its section in the manifest, which decides the keys it can send. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Steam Input|Actions")
 	ESteamInputActionType Type = ESteamInputActionType::Button;
 
@@ -56,6 +57,7 @@ struct FSteamInputActionSetKeys
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Steam Input|Actions")
 	TArray<TSoftObjectPtr<UInputMappingContext>> MappingContexts;
 
+	/** The set's actions and the key each one sends. Every action of the set in the manifest should be listed. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "Steam Input|Actions")
 	TArray<FSteamInputActionKey> Actions;
 };
@@ -97,6 +99,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Steam Input|Actions")
 	FString ActionManifestPath;
 
+	/** The manifest's action sets: when each is active and what its actions send. Order breaks priority ties. */
 	UPROPERTY(Config, EditAnywhere, Category = "Steam Input|Actions")
 	TArray<FSteamInputActionSetKeys> ActionSets;
 

@@ -1,0 +1,28 @@
+/* Blueprint nodes drawn by klee.js (from UnrealFP's docs). Height is set per node by the generator. */
+canvas.klee {
+    flex: 1;
+    display: flex;
+    height: 200px;
+    width: 100%;
+    border-radius: 6px;
+    box-sizing: content-box;
+}
+
+div.blueprint {
+    position: relative;
+    display: flex;
+    flex: 1;
+    justify-content: stretch;
+    align-items: stretch;
+    max-width: 1200px;
+    margin-bottom: 1.5em;
+}
+
+/* Signatures: wrap long lines rather than scroll. */
+.md-typeset pre > code {
+    white-space: pre-wrap;
+}
+
+.md-typeset table:not([class]) td code {
+    white-space: nowrap;
+}

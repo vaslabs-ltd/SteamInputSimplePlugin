@@ -1,0 +1,84 @@
+# The docs site. tools/docs/generate.py writes mkdocs.yml from this file, with the generated API pages in the nav.
+site_name: Simple Steam Input
+site_description: Steam Input for Unreal Engine - controller types, glyph prompts, Steam In-Game Actions, DualSense feedback
+site_url: https://vaslabs-ltd.github.io/SteamInputSimplePlugin/
+repo_url: https://github.com/vaslabs-ltd/SteamInputSimplePlugin
+repo_name: vaslabs-ltd/SteamInputSimplePlugin
+edit_uri: edit/main/docs_src/docs/
+copyright: Copyright Vaslabs LTD
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.action.edit
+    - search.highlight
+    - toc.follow
+
+extra_javascript:
+  - javascripts/klee.min.js
+extra_css:
+  - stylesheets/docs.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.snippets:
+      # Paths in --8<-- are relative to the repo root (generate_docs.sh runs mkdocs from there), so guides quote the
+      # real source and tests, and a moved or renamed section fails the build instead of going stale.
+      base_path: [.]
+      check_paths: true
+
+# --strict turns these into errors: a guide linking to a renamed function's anchor fails the build.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Guides:
+      - Controller types: guides/controller-types.md
+      - Glyph prompts: guides/glyph-prompts.md
+      - Auto-pause: guides/auto-pause.md
+      - DualSense feedback and lightbar: guides/feedback.md
+      - Steam In-Game Actions: guides/action-manifest.md
+  - Case study - Spherelimina: case-study/spherelimina.md
+  - Testing: testing.md
+  - Contributing to the docs: contributing-docs.md
+  - API reference: api/index.md
