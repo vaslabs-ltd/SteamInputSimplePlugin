@@ -61,6 +61,35 @@ The Steam Input Pause Subsystem has one event, `On Pause Requested (Reason, Play
 controller disconnects (with that player's index), or when the Steam overlay opens (with -1). The game decides whether
 and how to pause.
 
+### Steam In-Game Actions (action manifest)
+With an action manifest, Steam's configurator shows your game's actions instead of buttons, players remap actions, and
+the store can list Steam Input API support. The plugin reads the actions and sends the game the **same Xbox key events**
+the emulated pad would have, so Enhanced Input mappings, Blueprints and widgets don't change.
+- **Project Settings > Plugins > Steam Input Actions** (`USteamInputActionSettings`, DefaultGame.ini):
+  - `Action Manifest Path`: relative to the project folder, e.g. `Content/SteamInput/game_actions.vdf`. If the file
+    exists it's handed to Steam at startup (`SetInputActionManifestFilePath`), so app ID 480 playtests use it too. Stage
+    the folder with `+DirectoriesToAlwaysStageAsNonUFS=(Path="SteamInput")`.
+  - `Action Sets`: each set's name (as in the manifest), the mapping contexts that make it active, and per action its
+    type (`Button`, `Trigger`, `Stick`) and the gamepad key it sends (`Gamepad_FaceButton_Bottom`,
+    `Gamepad_RightTriggerAxis`, `Gamepad_Left2D`, ...).
+  - `Focused Widget Action Set`: active while the player's Slate user has focus on a widget (UMG menus).
+  - `Default Action Set`: when nothing else matches (e.g. before the player joins).
+- **Choosing the set per pad:** an override (`Set Action Set Override (Owner, Set)` / `Clear Action Set Override`,
+  for screens reading keys through an input preprocessor), else the focused-widget set, else the set of the player's
+  highest-priority listed mapping context, else the default.
+- **Pads:** a pad whose configuration has actions gets a ControllerId of its own (the lowest free one) and appears to UE
+  as a connected input device, like an XInput/SDL pad. Gamepad-index functions (feedback, lightbar, prompts) take that
+  ControllerId. Pads on a gamepad template, or with Steam Input off, stay emulated gamepads.
+- **Matching the platform:** stick-direction and trigger buttons use XInput's thresholds. Held buttons repeat on Windows,
+  as with XInput, and don't on Linux, as with SDL. A button held through a set change only fires its new key after it's
+  released and pressed again.
+- **Prompts:** `{A}` shows the button the player bound to the action that sends `Gamepad_FaceButton_Bottom` in their active
+  set, so Steam remaps show up. Buttons without a glyph (back grips, trackpads) show Steam's name for them.
+- `Is Using Action Input`, `Get Active Action Set`, and `Show Binding Panel` (opens Steam's configurator for that pad).
+- **Tests:** `SteamInputSimplePlugin.Actions.*`. `SettingsKeys` checks the project's own settings.
+- Steam only sends actions while it sees the game window focused. On Linux under Wayland the plugin asks SDL for X11
+  when Steam launched the game (packaged builds); for the editor, set `SDL_VIDEODRIVER=x11` yourself.
+
 ### DualSense adaptive triggers and lightbar colour (per player)
 Blueprint functions under **Steam Input > Feedback**. They take a Player Controller and do nothing for pads without adaptive
 triggers or a lightbar, keyboard players and games without Steam, so it's safe to call them for everyone.
